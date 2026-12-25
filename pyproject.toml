@@ -1,0 +1,9 @@
+[project]
+name = "sales-service"
+version = "1.0.0"
+description = "Sales Hub backend: stores, staff, products and stock, customers, point-of-sale carts, GST invoices and stock received from Retailer Portal invoices."
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
