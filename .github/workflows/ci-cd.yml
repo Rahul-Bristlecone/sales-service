@@ -137,54 +137,13 @@ jobs:
           docker tag "godaampe/sales-service:$GITHUB_SHA" "$image"
           docker push "$image"
 
-      # - name: Check out GitOps repository
-      #   if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      #   uses: actions/checkout@v4
-      #   with:
-      #     repository: Rahul-Bristlecone/godaampe-infra
-      #     token: ${{ secrets.DEPLOY_TOKEN }}
-      #     ref: main
-      #     path: godaampe-infra
-
-      # - name: Update GitOps image and push
-      #   if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-      #   env:
-      #     DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-      #     DOCKER_REPOSITORY: ${{ vars.DOCKER_REPOSITORY }}
-      #     SERVICE_NAME: sales-service
-      #     IMAGE_TAG: sales-service-${{ github.sha }}
-      #   shell: bash
-      #   run: |
-      #     set -euo pipefail
-      #     : "${DOCKER_USERNAME:?Set the DOCKER_USERNAME secret}"
-      #     : "${DOCKER_REPOSITORY:?Set the DOCKER_REPOSITORY repository variable}"
-      #     manifest="backend/$SERVICE_NAME/deployment.yaml"
-      #     image_repository="$DOCKER_USERNAME/$DOCKER_REPOSITORY"
-      #     new_image="$image_repository:$IMAGE_TAG"
-      #     python - <<'PY'
-      #     import os
-      #     import re
-      #     from pathlib import Path
-      #
-      #     manifest = Path("godaampe-infra") / "backend" / os.environ["SERVICE_NAME"] / "deployment.yaml"
-      #     if not manifest.is_file():
-      #         raise SystemExit(f"GitOps manifest not found: {manifest}")
-      #
-      #     image_repository = f'{os.environ["DOCKER_USERNAME"]}/{os.environ["DOCKER_REPOSITORY"]}'
-      #     new_image = f'{image_repository}:{os.environ["IMAGE_TAG"]}'
-      #     pattern = re.compile(r"(?m)^([ \t]*image:[ \t]*)" + re.escape(image_repository) + r":[^\s#]+")
-      #     content = manifest.read_text(encoding="utf-8")
-      #     updated, count = pattern.subn(lambda match: match.group(1) + new_image, content)
-      #     if count == 0:
-      #         raise SystemExit(f"No image using {image_repository} found in {manifest}")
-      #     manifest.write_text(updated, encoding="utf-8")
-      #     PY
-      #     git -C godaampe-infra config user.name "github-actions[bot]"
-      #     git -C godaampe-infra config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      #     git -C godaampe-infra add "$manifest"
-      #     if git -C godaampe-infra diff --cached --quiet; then
-      #       echo "GitOps manifest already uses $new_image."
-      #       exit 0
-      #     fi
-      #     git -C godaampe-infra commit -m "Deploy $new_image"
-      #     git -C godaampe-infra push origin main
+      - name: Trigger GitOps image refresh
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ secrets.GITOPS_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Set GITOPS_DISPATCH_TOKEN for immediate updates. Scheduled GitOps refresh remains available."
+            exit 0
+          fi
+          gh workflow run refresh-images.yml --repo Rahul-Bristlecone/godaampe-gitops-prod --ref main
