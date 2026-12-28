@@ -55,6 +55,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Enable ARM64 builds
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -107,6 +113,23 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+      - name: Build and check ARM64 runtime
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: |
+          set -euo pipefail
+          docker buildx build --platform linux/arm64 --load -t godaampe/sales-service:$GITHUB_SHA-arm64 .
+          docker run --rm --platform linux/arm64 --entrypoint python godaampe/sales-service:$GITHUB_SHA-arm64             -c "import flask, gunicorn, psycopg2, platform; assert platform.machine() == 'aarch64'"
+
+      - name: Scan ARM64 image for critical vulnerabilities
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: aquasecurity/trivy-action@v0.20.0
+        with:
+          image-ref: godaampe/sales-service:${{ github.sha }}-arm64
+          format: table
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
       - name: Check Docker Hub credentials
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
@@ -134,16 +157,18 @@ jobs:
           : "${DOCKER_USERNAME:?Set the DOCKER_USERNAME secret}"
           : "${DOCKER_REPOSITORY:?Set the DOCKER_REPOSITORY repository variable}"
           image="$DOCKER_USERNAME/$DOCKER_REPOSITORY:$SERVICE_NAME-$GITHUB_SHA"
-          docker tag "godaampe/sales-service:$GITHUB_SHA" "$image"
-          docker push "$image"
+          docker buildx build --platform linux/amd64,linux/arm64 --push --tag "$image" .
+          docker buildx imagetools inspect --raw "$image" | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture]
+            | contains(["amd64", "arm64"])'
 
-      - name: Trigger GitOps image refresh
+      - name: Notify Oracle GitOps
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           GH_TOKEN: ${{ secrets.GITOPS_DISPATCH_TOKEN }}
         run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::Set GITOPS_DISPATCH_TOKEN for immediate updates. Scheduled GitOps refresh remains available."
-            exit 0
+          if [ -n "$GH_TOKEN" ]; then
+            gh api --method POST repos/Rahul-Bristlecone/GodaamPe-GitOps-Oracle/dispatches -f event_type=portal-image-pushed
+          else
+            echo "Scheduled GitOps reconciliation will pick up this SHA."
           fi
-          gh workflow run refresh-images.yml --repo Rahul-Bristlecone/godaampe-gitops-prod --ref main
