@@ -175,6 +175,7 @@ def verify_email(body: dict) -> dict:
         raise ApiError(400, _VERIFICATION_FAILED, INVALID_CODE_MESSAGE, INVALID_CODE)
 
     store.email_verified_at = utcnow()
+    store.billing_started_at = store.email_verified_at
     db.session.commit()
     return {"email": user.email, "storeCode": store.store_code}
 
@@ -212,6 +213,7 @@ def confirm_password_reset(body: dict) -> None:
     user.password_hash = hash_password(new)
     if _is_pending_owner(user):
         user.store.email_verified_at = utcnow()
+        user.store.billing_started_at = user.store.email_verified_at
         email_codes.discard(user, VERIFY)
     end_sessions(user)
     db.session.commit()

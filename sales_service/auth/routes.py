@@ -11,6 +11,14 @@ from sales_service.tills.service import require_till
 bp = Blueprint("auth", __name__)
 
 
+@bp.get("/api/billing")
+@signed_in
+def billing_status():
+    from sales_service.billing import status
+
+    return status(current_user.store, current_user.role == "Owner"), 200, {"Cache-Control": "no-store"}
+
+
 @bp.post("/api/auth/register")
 def register():
     return service.register(json_body()), 201

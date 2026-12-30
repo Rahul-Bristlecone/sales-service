@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
+from werkzeug.security import check_password_hash
 
 from sales_service.auth.models import User
 from sales_service.extensions.database import db
@@ -384,7 +385,9 @@ def test_the_owner_sets_a_cashiers_pin(app, client, owner, cashier, key):
     with app.app_context():
         pin_hash = db.session.get(User, int(cashier.user["id"])).pin_hash
     # A salted hash, made like a password's: never the PIN itself.
-    assert pin_hash.startswith("pbkdf2:sha256:1000$") and PIN not in pin_hash
+    # A random salt or digest may coincidentally contain the four PIN digits.
+    assert pin_hash.startswith("pbkdf2:sha256:1000$")
+    assert check_password_hash(pin_hash, PIN)
     # Setting a PIN doesn't end sessions.
     assert cashier.get("/api/auth/me").status_code == 200
     assert _pin_login(client, key, cashier).status_code == 200

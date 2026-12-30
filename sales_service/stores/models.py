@@ -52,6 +52,7 @@ class Store(BaseModel):
     logo_content_type = db.Column(db.String(20), nullable=True)
     # When the owner verified the email the store was registered with; NULL while the registration is pending. Nobody
     # signs in to a pending store (DESIGN.md 3.7). Staff, created by the owner of a verified store, never verify.
+    billing_started_at = db.Column(db.DateTime(timezone=True), nullable=True)
     email_verified_at = db.Column(db.DateTime(timezone=True), nullable=True)
     # The privacy consent given at registration (DESIGN.md 3.7): the version of the privacy policy accepted, when, and
     # whether the owner agreed to promotional offers and new product launches. NULL and false for stores registered
