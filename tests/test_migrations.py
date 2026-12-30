@@ -258,7 +258,11 @@ def test_0009_adds_stores_deleted_at_and_downgrades_and_upgrades_again(file_app)
     assert "deleted_at" in _store_columns()
     with db.engine.connect() as connection:
         assert connection.execute(text("SELECT deleted_at FROM sales.stores")).scalar_one() is None
-        assert connection.execute(text("SELECT version_num FROM sales.alembic_version")).scalar_one() == "0009"
+        assert connection.execute(text("SELECT version_num FROM sales.alembic_version")).scalar_one() == "0010"
+        assert connection.execute(text("SELECT billing_started_at FROM sales.stores")).scalar_one() is not None
+
+    downgrade(directory=MIGRATIONS, revision="0009")
+    assert "billing_started_at" not in _store_columns()
 
 
 def test_0009_as_offline_sql_for_postgresql(capsys):

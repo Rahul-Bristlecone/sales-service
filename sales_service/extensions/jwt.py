@@ -23,6 +23,8 @@ def _load_user(_header, payload):
         return None
     if user.store.deleted_at is not None:
         return None
+    from sales_service.billing import enforce
+    enforce(user.store)
     return user
 
 
